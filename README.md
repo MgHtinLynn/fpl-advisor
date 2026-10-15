@@ -22,6 +22,10 @@ The first run of each UTC day also saves `player_snapshots` (with `ep_next`) and
 
 GitHub turns off scheduled workflows in a public repo after 60 days without a commit.
 
+## Migration 0003 (minutes)
+
+Paste `supabase/migrations/0003_player_minutes.sql` into the SQL editor and run it before rebuilding or pushing the collector. It adds `players.minutes` (season minutes from bootstrap-static), which the web advisor uses to shrink small-sample `ep_next`. It is safe to run twice.
+
 ## Migration 0002 (phase 2)
 
 Paste `supabase/migrations/0002_live_players_gw_stats_news.sql` into the SQL editor and run it **before** rebuilding the collector or pushing it (the Actions workflow runs `go run ./collector`). It adds the live `players` columns and `gameweeks.data_checked`, makes `news_facts.expected_return` a `date`, drops `news_facts.chance` and adds a unique index on `news_facts (player_id, source_text)`. It is safe to run twice. The old binary keeps working against the new schema, so then rebuild for launchd: `go build -o bin/collector ./collector`.

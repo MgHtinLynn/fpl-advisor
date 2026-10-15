@@ -49,6 +49,7 @@ type player struct {
 	TransfersOutEvent int        `json:"transfers_out_event"`
 	CostChangeEvent   int        `json:"cost_change_event"`
 	CostChangeStart   int        `json:"cost_change_start"`
+	Minutes           int        `json:"minutes"`
 }
 
 // event/{gw}/live/: per-player totals for one gameweek (both fixtures in a double).

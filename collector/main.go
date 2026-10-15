@@ -93,18 +93,18 @@ func run(ctx context.Context, conn *pgx.Conn, now time.Time) (string, error) {
 	for _, p := range boot.Elements {
 		b.Queue(`insert into players (id, web_name, first_name, second_name, team_id, position,
 			now_cost, status, news, news_added, chance_next, ep_next, selected_pct,
-			transfers_in_event, transfers_out_event, cost_change_start)
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::real,$13::text::real,$14,$15,$16)
+			transfers_in_event, transfers_out_event, cost_change_start, minutes)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::real,$13::text::real,$14,$15,$16,$17)
 			on conflict (id) do update set
 			web_name=excluded.web_name, first_name=excluded.first_name, second_name=excluded.second_name,
 			team_id=excluded.team_id, position=excluded.position, now_cost=excluded.now_cost,
 			status=excluded.status, news=excluded.news, news_added=excluded.news_added,
 			chance_next=excluded.chance_next, ep_next=excluded.ep_next, selected_pct=excluded.selected_pct,
 			transfers_in_event=excluded.transfers_in_event, transfers_out_event=excluded.transfers_out_event,
-			cost_change_start=excluded.cost_change_start`,
+			cost_change_start=excluded.cost_change_start, minutes=excluded.minutes`,
 			p.ID, p.WebName, p.FirstName, p.SecondName, p.Team, p.ElementType,
 			p.NowCost, p.Status, p.News, p.NewsAdded, p.Chance, p.EpNext, p.SelectedByPercent,
-			p.TransfersInEvent, p.TransfersOutEvent, p.CostChangeStart)
+			p.TransfersInEvent, p.TransfersOutEvent, p.CostChangeStart, p.Minutes)
 	}
 	for _, e := range boot.Events {
 		b.Queue(`insert into gameweeks (id, deadline, is_current, is_next, finished, data_checked)
