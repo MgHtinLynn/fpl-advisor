@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Laptop fallback for the GitHub Actions cron. Runs at :37; launchd runs a missed job on wake. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>fpl-advisor.collector</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string><string>-c</string>
+    <string>cd ~/Code/htinlynn/fpl-advisor &amp;&amp; set -a &amp;&amp; . ./.env &amp;&amp; exec ./bin/collector &gt;&gt; ~/Library/Logs/fpl-collector.log 2&gt;&amp;1</string>
+  </array>
+  <key>StartCalendarInterval</key><dict><key>Minute</key><integer>37</integer></dict>
+</dict>
+</plist>
