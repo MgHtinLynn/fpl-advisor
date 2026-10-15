@@ -21,29 +21,51 @@ type bootstrap struct {
 		StrengthDefenceAway int    `json:"strength_defence_away"`
 	} `json:"teams"`
 	Events []struct {
-		ID        int       `json:"id"`
-		Deadline  time.Time `json:"deadline_time"`
-		IsCurrent bool      `json:"is_current"`
-		IsNext    bool      `json:"is_next"`
-		Finished  bool      `json:"finished"`
+		ID          int       `json:"id"`
+		Deadline    time.Time `json:"deadline_time"`
+		IsCurrent   bool      `json:"is_current"`
+		IsNext      bool      `json:"is_next"`
+		Finished    bool      `json:"finished"`
+		DataChecked bool      `json:"data_checked"`
 	} `json:"events"`
 	Elements []player `json:"elements"`
 }
 
 type player struct {
-	ID                int     `json:"id"`
-	WebName           string  `json:"web_name"`
-	Team              int     `json:"team"`
-	ElementType       int     `json:"element_type"`
-	NowCost           int     `json:"now_cost"`
-	Status            string  `json:"status"`
-	News              string  `json:"news"`
-	Chance            *int    `json:"chance_of_playing_next_round"`
-	EpNext            *string `json:"ep_next"`             // FPL sends "2.0"
-	SelectedByPercent *string `json:"selected_by_percent"` // FPL sends "43.7"
-	TransfersInEvent  int     `json:"transfers_in_event"`
-	TransfersOutEvent int     `json:"transfers_out_event"`
-	CostChangeEvent   int     `json:"cost_change_event"`
+	ID                int        `json:"id"`
+	WebName           string     `json:"web_name"`
+	FirstName         string     `json:"first_name"`
+	SecondName        string     `json:"second_name"`
+	Team              int        `json:"team"`
+	ElementType       int        `json:"element_type"`
+	NowCost           int        `json:"now_cost"`
+	Status            string     `json:"status"`
+	News              string     `json:"news"`
+	NewsAdded         *time.Time `json:"news_added"`
+	Chance            *int       `json:"chance_of_playing_next_round"`
+	EpNext            *string    `json:"ep_next"`             // FPL sends "2.0"
+	SelectedByPercent *string    `json:"selected_by_percent"` // FPL sends "43.7"
+	TransfersInEvent  int        `json:"transfers_in_event"`
+	TransfersOutEvent int        `json:"transfers_out_event"`
+	CostChangeEvent   int        `json:"cost_change_event"`
+	CostChangeStart   int        `json:"cost_change_start"`
+}
+
+// event/{gw}/live/: per-player totals for one gameweek (both fixtures in a double).
+type live struct {
+	Elements []struct {
+		ID    int `json:"id"`
+		Stats struct {
+			Minutes         int    `json:"minutes"`
+			TotalPoints     int    `json:"total_points"`
+			GoalsScored     int    `json:"goals_scored"`
+			Assists         int    `json:"assists"`
+			CleanSheets     int    `json:"clean_sheets"`
+			Bonus           int    `json:"bonus"`
+			ExpectedGoals   string `json:"expected_goals"`   // FPL sends "0.35"
+			ExpectedAssists string `json:"expected_assists"` // FPL sends "0.12"
+		} `json:"stats"`
+	} `json:"elements"`
 }
 
 type fixture struct {

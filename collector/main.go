@@ -1,5 +1,6 @@
 // Command collector runs once an hour (ARCHITECTURE.md §3.2): it fetches the public FPL
-// game data, upserts it, logs every change in the tracked player fields, and on the first
+// game data, upserts it, logs every change in the tracked player fields, stores each new news
+// note as a rule-parsed fact, fills player_gw_stats once per checked gameweek, and on the first
 // run of each UTC day saves a full snapshot (with ep_next) plus the raw JSON. Then it exits.
 package main
 
@@ -7,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func main() {
@@ -88,14 +91,27 @@ func run(ctx context.Context, conn *pgx.Conn, now time.Time) (string, error) {
 			t.ID, t.Name, t.ShortName, t.StrengthAttackHome, t.StrengthAttackAway, t.StrengthDefenceHome, t.StrengthDefenceAway)
 	}
 	for _, p := range boot.Elements {
-		b.Queue(`insert into players values ($1,$2,$3,$4) on conflict (id) do update set
-			web_name=excluded.web_name, team_id=excluded.team_id, position=excluded.position`,
-			p.ID, p.WebName, p.Team, p.ElementType)
+		b.Queue(`insert into players (id, web_name, first_name, second_name, team_id, position,
+			now_cost, status, news, news_added, chance_next, ep_next, selected_pct,
+			transfers_in_event, transfers_out_event, cost_change_start)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::real,$13::text::real,$14,$15,$16)
+			on conflict (id) do update set
+			web_name=excluded.web_name, first_name=excluded.first_name, second_name=excluded.second_name,
+			team_id=excluded.team_id, position=excluded.position, now_cost=excluded.now_cost,
+			status=excluded.status, news=excluded.news, news_added=excluded.news_added,
+			chance_next=excluded.chance_next, ep_next=excluded.ep_next, selected_pct=excluded.selected_pct,
+			transfers_in_event=excluded.transfers_in_event, transfers_out_event=excluded.transfers_out_event,
+			cost_change_start=excluded.cost_change_start`,
+			p.ID, p.WebName, p.FirstName, p.SecondName, p.Team, p.ElementType,
+			p.NowCost, p.Status, p.News, p.NewsAdded, p.Chance, p.EpNext, p.SelectedByPercent,
+			p.TransfersInEvent, p.TransfersOutEvent, p.CostChangeStart)
 	}
 	for _, e := range boot.Events {
-		b.Queue(`insert into gameweeks values ($1,$2,$3,$4,$5) on conflict (id) do update set
-			deadline=excluded.deadline, is_current=excluded.is_current, is_next=excluded.is_next, finished=excluded.finished`,
-			e.ID, e.Deadline, e.IsCurrent, e.IsNext, e.Finished)
+		b.Queue(`insert into gameweeks (id, deadline, is_current, is_next, finished, data_checked)
+			values ($1,$2,$3,$4,$5,$6) on conflict (id) do update set
+			deadline=excluded.deadline, is_current=excluded.is_current, is_next=excluded.is_next,
+			finished=excluded.finished, data_checked=excluded.data_checked`,
+			e.ID, e.Deadline, e.IsCurrent, e.IsNext, e.Finished, e.DataChecked)
 	}
 	for _, f := range fixtures {
 		b.Queue(`insert into fixtures values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (id) do update set
@@ -131,6 +147,65 @@ func run(ctx context.Context, conn *pgx.Conn, now time.Time) (string, error) {
 	}
 	note := fmt.Sprintf("changes=%d", len(changed))
 
+	// Each distinct note per player becomes one fact; the year of its date is read from news_added.
+	facts := int64(0)
+	b = &pgx.Batch{}
+	for _, p := range boot.Elements {
+		if p.News == "" {
+			continue
+		}
+		written := now
+		if p.NewsAdded != nil {
+			written = *p.NewsAdded
+		}
+		kind, ret, method, conf := parseNews(p.News, written)
+		b.Queue(`insert into news_facts (player_id, collected_at, source_text, kind, expected_return, method, confidence)
+			values ($1,$2,$3,nullif($4,''),$5,$6,$7) on conflict (player_id, source_text) do nothing`,
+			p.ID, now, p.News, kind, ret, method, conf).Exec(func(ct pgconn.CommandTag) error {
+			facts += ct.RowsAffected()
+			return nil
+		})
+	}
+	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+		return "", fmt.Errorf("news facts: %w", err)
+	}
+	note += fmt.Sprintf(" news=%d", facts)
+
+	// Per-player points once FPL has checked a finished gameweek (the first run backfills).
+	rows, _ = tx.Query(ctx, `select id from gameweeks g where finished and data_checked
+		and not exists (select 1 from player_gw_stats s where s.gw = g.id) order by id`)
+	gws, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil {
+		return "", fmt.Errorf("gameweeks to fill: %w", err)
+	}
+	stats := 0
+	var liveErr error
+	for _, gw := range gws {
+		// A failed fetch keeps this hour's other data; the gameweek is retried next run.
+		var l live
+		raw, err := get(fmt.Sprintf("event/%d/live/", gw))
+		if err == nil {
+			err = json.Unmarshal(raw, &l)
+		}
+		if err != nil {
+			liveErr = fmt.Errorf("gw %d live: %w", gw, err)
+			break
+		}
+		b = &pgx.Batch{}
+		for _, e := range l.Elements {
+			s := e.Stats
+			b.Queue(`insert into player_gw_stats (player_id, gw, minutes, points, goals, assists, clean_sheet, bonus, xg, xa)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text::real,$10::text::real) on conflict do nothing`,
+				e.ID, gw, s.Minutes, s.TotalPoints, s.GoalsScored, s.Assists, s.CleanSheets, s.Bonus,
+				s.ExpectedGoals, s.ExpectedAssists)
+		}
+		if err := tx.SendBatch(ctx, b).Close(); err != nil {
+			return "", fmt.Errorf("gw %d stats: %w", gw, err)
+		}
+		stats += len(l.Elements)
+	}
+	note += fmt.Sprintf(" gw_stats=%d", stats)
+
 	// First run of the UTC day: full snapshot + raw JSON.
 	day := now.Truncate(24 * time.Hour)
 	var done bool
@@ -162,7 +237,12 @@ func run(ctx context.Context, conn *pgx.Conn, now time.Time) (string, error) {
 	if err := tx.Commit(ctx); err != nil {
 		return "", err
 	}
-	return note, rawErr
+	// The hour's data is committed, so the run counts as ok (the web freshness pill reads ok);
+	// a missed gameweek fetch or raw upload is only a warning and is retried later.
+	if e := errors.Join(liveErr, rawErr); e != nil {
+		note += " warn: " + e.Error()
+	}
+	return note, nil
 }
 
 type key struct {
