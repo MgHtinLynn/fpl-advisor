@@ -6,7 +6,7 @@ Each run:
 - fetches `bootstrap-static` and `fixtures` and upserts teams, players (with the live fields: price, status, news, `chance_next`, `ep_next`, `selected_pct`, transfers this GW), gameweeks (with `data_checked`) and fixtures;
 - logs every change in a player's `status`, `news`, `chance_of_playing_next_round` and `now_cost` to `changes`;
 - stores each new news note once per player in `news_facts`, parsed by rules only (`collector/news.go`, no LLM): `kind` (hamstring, knock, suspension, loan, transfer, left_club, ...) and `expected_return` (a date). The chance of playing is not read from the text, since FPL already sends it as a number. Notes no rule matches get `method = 'unparsed'` for a manual look;
-- for each gameweek that is `finished` and `data_checked` but has no `player_gw_stats` rows yet, fetches `event/{gw}/live/` once and stores minutes, points, goals, assists, clean sheets, bonus, xG and xA per player (the first run backfills every finished gameweek).
+- for each gameweek that is `finished` and `data_checked` but has no `player_gw_stats` rows with `starts` yet, fetches `event/{gw}/live/` once and stores minutes, starts, points, goals, assists, clean sheets, bonus, defensive contribution, xG, xA and xGC per player (the first run backfills every finished gameweek).
 
 The first run of each UTC day also saves `player_snapshots` (with `ep_next`) and the raw JSON to the private `raw` Storage bucket. Every run writes a `collector_runs` row, so gaps are visible; the note reads like `changes=12 news=3 gw_stats=0`.
 
@@ -21,6 +21,10 @@ The first run of each UTC day also saves `player_snapshots` (with `ep_next`) and
    Logs go to `~/Library/Logs/fpl-collector.log`.
 
 GitHub turns off scheduled workflows in a public repo after 60 days without a commit.
+
+## Migration 0006 (defence, set pieces)
+
+Paste `supabase/migrations/0006_gw_defence_set_pieces.sql` into the SQL editor and run it before rebuilding or pushing the collector. It adds `starts`, `defensive_contribution` and `xgc` (expected goals conceded) to `player_gw_stats`, and `penalties_order`, `corners_order` and `direct_freekicks_order` to `players` (1 = first choice). The next run fetches every finished gameweek again once to fill the new columns for past rows. It is safe to run twice.
 
 ## Migration 0005 (form, total points)
 

@@ -52,6 +52,9 @@ type player struct {
 	CostChangeStart   int        `json:"cost_change_start"`
 	Minutes           int        `json:"minutes"`
 	TotalPoints       int        `json:"total_points"`
+	PenaltiesOrder    *int       `json:"penalties_order"`
+	CornersOrder      *int       `json:"corners_and_indirect_freekicks_order"`
+	FreekicksOrder    *int       `json:"direct_freekicks_order"`
 }
 
 // event/{gw}/live/: per-player totals for one gameweek (both fixtures in a double).
@@ -67,6 +70,9 @@ type live struct {
 			Bonus           int    `json:"bonus"`
 			ExpectedGoals   string `json:"expected_goals"`   // FPL sends "0.35"
 			ExpectedAssists string `json:"expected_assists"` // FPL sends "0.12"
+			ExpectedGC      string `json:"expected_goals_conceded"`
+			Starts          int    `json:"starts"`
+			DefContribution int    `json:"defensive_contribution"`
 		} `json:"stats"`
 	} `json:"elements"`
 }
