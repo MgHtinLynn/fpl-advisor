@@ -22,6 +22,10 @@ The first run of each UTC day also saves `player_snapshots` (with `ep_next`) and
 
 GitHub turns off scheduled workflows in a public repo after 60 days without a commit.
 
+## Migration 0007 (recent starts and defence)
+
+Paste `supabase/migrations/0007_recent_apps_defence.sql` into the SQL editor and run it. It adds `starts`, `def_contrib` and `xgc` (sums over the last 8 finished gameweeks) to the `player_recent_apps` view, for the web advisor's "Games" line. The collector is unchanged. It is safe to run twice.
+
 ## Migration 0006 (defence, set pieces)
 
 Paste `supabase/migrations/0006_gw_defence_set_pieces.sql` into the SQL editor and run it before rebuilding or pushing the collector. It adds `starts`, `defensive_contribution` and `xgc` (expected goals conceded) to `player_gw_stats`, and `penalties_order`, `corners_order` and `direct_freekicks_order` to `players` (1 = first choice). The next run fetches every finished gameweek again once to fill the new columns for past rows. It is safe to run twice.
