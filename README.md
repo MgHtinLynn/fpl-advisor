@@ -22,6 +22,10 @@ The first run of each UTC day also saves `player_snapshots` (with `ep_next`) and
 
 GitHub turns off scheduled workflows in a public repo after 60 days without a commit.
 
+## Migration 0005 (form, total points)
+
+Paste `supabase/migrations/0005_player_form.sql` into the SQL editor and run it before rebuilding or pushing the collector. It adds `players.form` (FPL's average points per match over the last 30 days) and `players.total_points` (season total). Points per gameweek are already in `player_gw_stats`. It is safe to run twice.
+
 ## Migration 0003 (minutes)
 
 Paste `supabase/migrations/0003_player_minutes.sql` into the SQL editor and run it before rebuilding or pushing the collector. It adds `players.minutes` (season minutes from bootstrap-static), which the web advisor uses to shrink small-sample `ep_next`. It is safe to run twice.

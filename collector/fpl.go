@@ -44,12 +44,14 @@ type player struct {
 	NewsAdded         *time.Time `json:"news_added"`
 	Chance            *int       `json:"chance_of_playing_next_round"`
 	EpNext            *string    `json:"ep_next"`             // FPL sends "2.0"
+	Form              *string    `json:"form"`                // FPL sends "5.2"
 	SelectedByPercent *string    `json:"selected_by_percent"` // FPL sends "43.7"
 	TransfersInEvent  int        `json:"transfers_in_event"`
 	TransfersOutEvent int        `json:"transfers_out_event"`
 	CostChangeEvent   int        `json:"cost_change_event"`
 	CostChangeStart   int        `json:"cost_change_start"`
 	Minutes           int        `json:"minutes"`
+	TotalPoints       int        `json:"total_points"`
 }
 
 // event/{gw}/live/: per-player totals for one gameweek (both fixtures in a double).
